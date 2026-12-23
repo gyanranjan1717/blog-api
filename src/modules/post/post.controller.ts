@@ -5,6 +5,7 @@ import {
   dashboardPostsQuerySchema,
   listPostsQuerySchema,
   postSlugParamSchema,
+  searchPostsQuerySchema,
   updatePostSchema,
 } from "./post.schema.js";
 import * as PostService from "./post.service.js";
@@ -16,6 +17,22 @@ export async function listPublic(req: Request, res: Response) {
   const result = await PostService.listPublishedPosts({
     limit,
     cursor,
+    userId: req.user?.id,
+  });
+
+  return sendResponse(res, {
+    data: result.items,
+    meta: result.pageInfo,
+  });
+}
+
+export async function searchPublic(req: Request, res: Response) {
+  const { q, limit, offset } = searchPostsQuerySchema.parse(req.query);
+
+  const result = await PostService.searchPublishedPosts({
+    query: q,
+    limit,
+    offset,
     userId: req.user?.id,
   });
 

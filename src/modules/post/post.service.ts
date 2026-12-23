@@ -12,6 +12,7 @@ import {
   UpdatePostBody,
 } from "./post.schema.js";
 import { Role } from "@/constants/roles.js";
+import { appCache } from "@/utils/cache.js";
 
 export async function listPublishedPosts({
   limit,
@@ -22,6 +23,15 @@ export async function listPublishedPosts({
   cursor?: string;
   userId?: string;
 }) {
+  const cacheKey = !userId ? `posts:list:${limit}:${cursor ?? "first"}` : null;
+  if (cacheKey) {
+    const cached = appCache.get<{
+      items: Awaited<ReturnType<typeof PostRepo.findPublishedPostsCursor>>;
+      pageInfo: { nextCursor: string | null; hasNextPage: boolean };
+    }>(cacheKey);
+    if (cached) return cached;
+  }
+
   const posts = await PostRepo.findPublishedPostsCursor({
     limit,
     cursor: cursor ? new Date(cursor) : undefined,
@@ -35,13 +45,66 @@ export async function listPublishedPosts({
     ? items[items.length - 1].publishedAt?.toISOString() ?? null
     : null;
 
-  return {
+  const result = {
     items,
     pageInfo: {
       nextCursor,
       hasNextPage,
     },
   };
+
+  if (cacheKey) {
+    appCache.set(cacheKey, result);
+  }
+
+  return result;
+}
+
+export async function searchPublishedPosts({
+  query,
+  limit,
+  offset,
+  userId,
+}: {
+  query: string;
+  limit: number;
+  offset: number;
+  userId?: string;
+}) {
+  const cacheKey = !userId
+    ? `posts:search:${query.toLowerCase()}:${limit}:${offset}`
+    : null;
+  if (cacheKey) {
+    const cached = appCache.get<{
+      items: Awaited<ReturnType<typeof PostRepo.searchPublishedPosts>>;
+      pageInfo: { hasNextPage: boolean; nextOffset: number | null };
+    }>(cacheKey);
+    if (cached) return cached;
+  }
+
+  const posts = await PostRepo.searchPublishedPosts({
+    query,
+    limit,
+    offset,
+    userId,
+  });
+
+  const hasNextPage = posts.length > limit;
+  const items = hasNextPage ? posts.slice(0, limit) : posts;
+
+  const result = {
+    items,
+    pageInfo: {
+      hasNextPage,
+      nextOffset: hasNextPage ? offset + limit : null,
+    },
+  };
+
+  if (cacheKey) {
+    appCache.set(cacheKey, result);
+  }
+
+  return result;
 }
 export async function listDashboardPosts(
   user: AuthUser,
@@ -98,6 +161,7 @@ export async function createPost(authorId: string, input: CreatePostBody) {
   });
 
   await TagRepo.attachTagsToPost(post.id, tagIds);
+  appCache.delByPrefix("posts:");
 
   return post;
 }
@@ -159,6 +223,8 @@ export async function updatePost(
     await TagRepo.replacePostTags(post.id, tagIds);
   }
 
+  appCache.delByPrefix("posts:");
+
   return updatedPost;
 }
 
@@ -174,6 +240,7 @@ export async function deletePost(user: AuthUser, slug: string) {
   }
 
   const [deletedPost] = await PostRepo.deletePostBySlug(slug);
+  appCache.delByPrefix("posts:");
 
   return deletedPost;
 }

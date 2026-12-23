@@ -17,12 +17,21 @@ import {
   dashboardPostsQuerySchema,
   listPostsQuerySchema,
   postSlugParamSchema,
+  searchPostsQuerySchema,
   updatePostSchema,
 } from "./post.schema.js";
 import { Role } from "@/constants/roles.js";
 import { publicReadRateLimit } from "@/middlewares/rate-limit.middleware.js";
 
 const postRoutes = Router();
+
+postRoutes.get(
+  "/search",
+  publicReadRateLimit,
+  optionalAuth,
+  validateQuery(searchPostsQuerySchema),
+  PostController.searchPublic
+);
 
 postRoutes.get(
   "/dashboard",

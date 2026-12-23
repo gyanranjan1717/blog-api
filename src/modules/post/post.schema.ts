@@ -6,6 +6,14 @@ export const listPostsQuerySchema = z.object({
   cursor: z.iso.datetime().optional(),
 });
 
+export const searchPostsQuerySchema = z.object({
+  q: z.string().trim().min(1, "Search query cannot be empty").max(120),
+  limit: z.coerce.number().min(1).max(50).default(10),
+  offset: z.coerce.number().min(0).max(500).default(0),
+});
+
+export type SearchPostsQuery = z.infer<typeof searchPostsQuerySchema>;
+
 export const dashboardPostsQuerySchema = z.object({
   status: z.enum(["draft", "published", "archived"]).optional(),
   authorId: z.uuid().optional(), // ADMIN only

@@ -17,6 +17,7 @@ import tagRoutes from "./modules/tag/tag.routes.js";
 import dashboardRoutes from "./modules/dashboard/dashboard.routes.js";
 
 import { NotFoundError } from "./errors/http-errors.js";
+import { openApiDocument } from "./docs/openapi.js";
 import { swaggerHandler, swaggerMiddleware } from "./docs/swagger.js";
 import cookieParser from "cookie-parser";
 import userRoutes from "./modules/user/user.routes.js";
@@ -67,7 +68,10 @@ app.use("/api", commentRoutes);
 app.use("/api", postLikesRoutes);
 
 /* -------------------- DOCS -------------------- */
-if (env.NODE_ENV !== "production") {
+if (env.NODE_ENV !== "production" || env.ENABLE_DOCS) {
+  app.get("/openapi.json", (_req: Request, res: Response) => {
+    res.status(200).json(openApiDocument);
+  });
   app.use("/docs", swaggerMiddleware, swaggerHandler);
 }
 

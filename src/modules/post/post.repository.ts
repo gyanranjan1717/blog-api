@@ -98,6 +98,47 @@ export function findPublishedPostsCursor({
     .limit(limit + 1);
 }
 
+export function searchPublishedPosts({
+  query,
+  limit,
+  offset,
+  userId,
+}: {
+  query: string;
+  limit: number;
+  offset: number;
+  userId?: string;
+}) {
+  const tsVector = sql`to_tsvector('english', coalesce(${postsTable.title}, '') || ' ' || coalesce(${postsTable.excerpt}, '') || ' ' || coalesce(${postsTable.contentMarkdown}, ''))`;
+  const tsQuery = sql`websearch_to_tsquery('english', ${query})`;
+
+  return db
+    .select({
+      id: postsTable.id,
+      authorId: postsTable.authorId,
+      title: postsTable.title,
+      slug: postsTable.slug,
+      excerpt: postsTable.excerpt,
+      viewCount: postsTable.viewCount,
+      likeCount: postsTable.likeCount,
+      publishedAt: postsTable.publishedAt,
+      rank: sql<number>`ts_rank(${tsVector}, ${tsQuery})`,
+      likedByMe: userId
+        ? sql<boolean>`exists (
+            select 1
+            from ${postLikesTable} pl
+            where pl.post_id = ${postsTable.id}
+              and pl.user_id = ${userId}
+          )`
+        : sql<boolean>`false`,
+    })
+    .from(postsTable)
+    .where(and(eq(postsTable.status, "published"), sql`${tsVector} @@ ${tsQuery}`))
+    .orderBy(desc(sql`ts_rank(${tsVector}, ${tsQuery})`), desc(postsTable.publishedAt))
+    .limit(limit + 1)
+    .offset(offset);
+}
+
 export function findDashboardPosts({
   authorId,
   status,
